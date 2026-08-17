@@ -1,0 +1,82 @@
+<nav class="navbar">
+  <h2>🎧 Support Agent Workspace</h2>
+  <button class="logout-btn" (click)="logout()">Logout</button>
+</nav>
+
+<div class="container">
+  <!-- قائمة التذاكر -->
+  <div class="card">
+    <div class="card-header">
+      <h3>Customer Requests</h3>
+      <button class="btn-secondary" (click)="loadTickets()">Refresh</button>
+    </div>
+
+    <div *ngIf="tickets.length === 0" class="empty-state">
+      No tickets found.
+    </div>
+
+    <ul class="ticket-list">
+      <li 
+        *ngFor="let ticket of tickets" 
+        [class.active]="selectedTicket?.id === ticket.id"
+        (click)="selectTicket(ticket)">
+        <div class="ticket-title">
+          {{ ticket.subject || ticket.title || ticket.name || 'No Subject' }}
+        </div>
+        <div class="ticket-status" [class.resolved]="ticket.status === 'Resolved'">
+          {{ ticket.status || 'open' }}
+        </div>
+      </li>
+    </ul>
+  </div>
+
+  <!-- تفاصيل التذكرة والرد -->
+  <div class="card">
+    <h3>Ticket Management</h3>
+
+    <div *ngIf="!selectedTicket" class="empty-state">
+      Select a ticket from the list to view details and reply.
+    </div>
+
+    <div *ngIf="selectedTicket" class="ticket-detail">
+      <p><strong>Ticket ID:</strong> {{ selectedTicket.id }}</p>
+      <p>
+        <strong>Subject:</strong> 
+        {{ selectedTicket.subject || selectedTicket.title || selectedTicket.name || 'No Subject' }}
+      </p>
+      <p>
+        <strong>Message:</strong> 
+        {{ selectedTicket.message || selectedTicket.description || selectedTicket.details || 'No Message Content' }}
+      </p>
+      <hr />
+
+      <div class="form-group">
+        <label><strong>Agent Response:</strong></label>
+        <textarea 
+          rows="4" 
+          [(ngModel)]="replyMessage" 
+          placeholder="Type your response here...">
+        </textarea>
+      </div>
+
+      <button class="btn-primary" (click)="sendReply()">Send Reply & Update Status</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Modal Box -->
+<div class="modal-overlay" *ngIf="showModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-icon" *ngIf="modalTitle === 'Success'">✅</span>
+      <span class="modal-icon" *ngIf="modalTitle === 'Error'">⚠️</span>
+      <h4>{{ modalTitle }}</h4>
+    </div>
+    <div class="modal-body">
+      <p>{{ modalMessage }}</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary modal-btn" (click)="closeModal()">OK</button>
+    </div>
+  </div>
+</div>
