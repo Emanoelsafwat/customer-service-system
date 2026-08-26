@@ -29,14 +29,17 @@ export class LoginComponent {
     try {
       const response = await this.supabaseService.login(this.email, this.password);
       
-      if (response.user && response.user.email === 'agent1@support.com') {
+      // التوجيه الديناميكي بناءً على الـ Role من جدول profiles
+      if (response.role === 'manager') {
+        this.router.navigate(['/manager-dashboard']);
+      } else if (response.role === 'agent') {
         this.router.navigate(['/dashboard']);
       } else {
         await this.supabaseService.logout();
-        this.errorMessage = 'your email or password is incorrect.';
+        this.errorMessage = 'You do not have permission to access this workspace.';
       }
     } catch (error: any) {
-      this.errorMessage = error.message || 'your email or password is incorrect.';
+      this.errorMessage = error.message || 'Your email or password is incorrect.';
     } finally {
       this.loading = false;
     }

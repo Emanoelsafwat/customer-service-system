@@ -12,7 +12,9 @@ export class SupabaseService {
     this.supabase = createClient(environment.supabaseUrl, environment.supabaseKey);
   }
 
-  // --- دوال المصادقة (Authentication) ---
+  // ==========================================
+  // 1. AUTHENTICATION & PROFILES
+  // ==========================================
 
   async login(email: string, pass: string) {
     const { data, error } = await this.supabase.auth.signInWithPassword({
@@ -20,7 +22,29 @@ export class SupabaseService {
       password: pass,
     });
     if (error) throw error;
-    return data;
+
+    const role = await this.getUserRole(data.user.id);
+
+    return {
+      user: data.user,
+      session: data.session,
+      role: role
+    };
+  }
+
+  async getUserRole(userId: string): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (error) {
+      console.error('Error fetching role:', error.message);
+      return null;
+    }
+
+    return data?.role || null;
   }
 
   async getCurrentUser() {
@@ -33,7 +57,19 @@ export class SupabaseService {
     if (error) throw error;
   }
 
-  // --- دوال إدارة التذاكر (Tickets Management) ---
+  // جلب قائمة الموظفين (Agents) لاستخدامها في Reassign بواسطة Manager
+  async getAgentsList() {
+    const { data, error } = await this.supabase
+      .from('profiles')
+      .select('id, full_name, email, role');
+
+    if (error) throw error;
+    return data?.filter(p => p.role?.toLowerCase() === 'agent') || [];
+  }
+
+  // ==========================================
+  // 2. TICKETS MANAGEMENT
+  // ==========================================
 
   async getAllTickets() {
     const { data, error } = await this.supabase
@@ -45,16 +81,68 @@ export class SupabaseService {
     return data || [];
   }
 
-  async updateTicketResponse(ticketId: any, responseText: string, newStatus: string) {
+  async getAgentTickets(agentId: string) {
     const { data, error } = await this.supabase
       .from('tickets')
-      .update({ 
-        admin_response: responseText, 
-        status: newStatus 
-      })
+      .select('*')
+      .eq('assigned_agent_id', agentId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  // 1. تغيير حالة التذكرة (مثلاً إلى completed)
+  async updateTicketStatus(ticketId: string, status: string) {
+    const { data, error } = await this.supabase
+      .from('tickets')
+      .update({ status: status })
       .eq('id', ticketId);
 
     if (error) throw error;
     return data;
+  }
+
+  // 2. إعادة إسناد التذكرة لموظف آخر (Reassign) - خاصة بالـ Manager
+  async reassignTicket(ticketId: string, newAgentId: string) {
+    const { data, error } = await this.supabase
+      .from('tickets')
+      .update({ assigned_agent_id: newAgentId })
+      .eq('id', ticketId);
+
+    if (error) throw error;
+    return data;
+  }
+
+  // ==========================================
+  // 3. INTERNAL NOTES (الملاحظات الداخلية)
+  // ==========================================
+
+  // إضافة ملاحظة داخلية خاصة بالـ Agents والـ Managers
+  async addInternalNote(ticketId: string, noteText: string, authorId: string) {
+    const { data, error } = await this.supabase
+      .from('internal_notes')
+      .insert([
+        {
+          ticket_id: ticketId,
+          note: noteText,
+          author_id: authorId
+        }
+      ]);
+
+    if (error) throw error;
+    return data;
+  }
+
+  // جلب الملاحظات الداخلية الخاصة بتذكرة معينة
+  async getInternalNotes(ticketId: string) {
+    const { data, error } = await this.supabase
+      .from('internal_notes')
+      .select('*')
+      .eq('ticket_id', ticketId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return data || [];
   }
 }

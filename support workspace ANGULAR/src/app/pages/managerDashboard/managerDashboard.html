@@ -1,0 +1,136 @@
+<div class="manager-dashboard-container">
+  <!-- Header Section -->
+  <header class="dashboard-header">
+    <div class="header-title">
+      <h2>Manager Dashboard</h2>
+      <p>System-wide support tickets & management</p>
+    </div>
+    <button class="logout-btn" (click)="logout()">Logout</button>
+  </header>
+
+  <!-- Statistics Cards -->
+  <div class="stats-cards">
+    <div class="card">
+      <h3>Total Tickets</h3>
+      <p class="count">{{ tickets.length }}</p>
+    </div>
+    <div class="card">
+      <h3>Open / Pending</h3>
+      <p class="count">{{ openTicketsCount }}</p>
+    </div>
+    <div class="card">
+      <h3>Closed / Resolved</h3>
+      <p class="count">{{ resolvedTicketsCount }}</p>
+    </div>
+  </div>
+
+  <!-- Tickets Section -->
+  <div class="tickets-section">
+    <h3>All Support Tickets (Click title to view details)</h3>
+    
+    <div class="table-responsive">
+      <table class="tickets-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Status</th>
+            <th>Current Agent</th>
+            <th>Reassign to Agent</th>
+            <th>Created At</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ticket of tickets">
+            <td [title]="ticket.id">{{ ticket.id | slice:0:10 }}...</td>
+            <!-- الضغط على العنوان يفتح تفاصيل التذكرة -->
+            <td>
+              <a class="ticket-title-link" (click)="openTicketDetails(ticket)">
+                {{ ticket.title || ticket.subject }}
+              </a>
+            </td>
+            <td>
+              <span class="status-badge" [ngClass]="ticket.status === 'completed' ? 'completed' : 'open'">
+                {{ ticket.status || 'open' }}
+              </span>
+            </td>
+            <td>
+              <span class="agent-name-badge">
+                {{ ticket.assigned_agent?.full_name || ticket.assigned_agent_id || 'Unassigned' }}
+              </span>
+            </td>
+            <td>
+              <div class="reassign-container">
+                <select [(ngModel)]="ticket.selectedNewAgentId" class="agent-select">
+                  <option value="" disabled selected>Select Agent</option>
+                  <option *ngFor="let agent of agentsList" [value]="agent.id">
+                    {{ agent.full_name }}
+                  </option>
+                </select>
+                <button class="assign-btn" (click)="reassignTicket(ticket)">Assign</button>
+              </div>
+            </td>
+            <td>{{ ticket.created_at | date:'medium' }}</td>
+          </tr>
+          <tr *ngIf="tickets.length === 0">
+            <td colspan="6" class="no-data">No tickets found.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal تفاصيل التذكرة والردود -->
+  <div class="modal-backdrop" *ngIf="isModalOpen">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Ticket Details</h3>
+        <button class="close-modal-btn" (click)="closeModal()">&times;</button>
+      </div>
+
+      <div class="modal-body" *ngIf="selectedTicketDetails">
+        <div class="detail-group">
+          <strong>Title:</strong> 
+          <p>{{ selectedTicketDetails.title || selectedTicketDetails.subject }}</p>
+        </div>
+
+        <div class="detail-group">
+          <strong>Description (Customer Message):</strong> 
+          <p class="customer-msg">{{ selectedTicketDetails.description || selectedTicketDetails.message || 'No description provided.' }}</p>
+        </div>
+
+        <div class="detail-row">
+          <div>
+            <strong>Status:</strong> 
+            <span class="status-badge" [ngClass]="selectedTicketDetails.status === 'completed' ? 'completed' : 'open'">
+              {{ selectedTicketDetails.status || 'open' }}
+            </span>
+          </div>
+          <div>
+            <strong>Created At:</strong> {{ selectedTicketDetails.created_at | date:'medium' }}
+          </div>
+        </div>
+
+        <hr />
+
+        <div class="replies-section">
+          <h4>Agent Replies & Conversation:</h4>
+          <div *ngIf="ticketReplies.length === 0" class="no-replies">
+            No replies yet from agents.
+          </div>
+          <div class="reply-card" *ngFor="let reply of ticketReplies">
+            <div class="reply-header">
+              <span class="reply-author">Agent / Support</span>
+              <span class="reply-date">{{ reply.created_at | date:'short' }}</span>
+            </div>
+            <p class="reply-text">{{ reply.message || reply.content }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-close-modal" (click)="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>

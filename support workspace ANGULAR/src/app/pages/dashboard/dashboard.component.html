@@ -1,82 +1,127 @@
-<nav class="navbar">
-  <h2>🎧 Support Agent Workspace</h2>
-  <button class="logout-btn" (click)="logout()">Logout</button>
-</nav>
-
-<div class="container">
-  <!-- قائمة التذاكر -->
-  <div class="card">
-    <div class="card-header">
-      <h3>Customer Requests</h3>
-      <button class="btn-secondary" (click)="loadTickets()">Refresh</button>
+<div class="workspace-layout">
+  <header class="top-navbar">
+    <div class="navbar-brand">
+      <span class="icon">🎧</span>
+      <h1>Support Agent Workspace</h1>
     </div>
+    <button (click)="logout()" class="btn-logout">Logout</button>
+  </header>
 
-    <div *ngIf="tickets.length === 0" class="empty-state">
-      No tickets found.
-    </div>
-
-    <ul class="ticket-list">
-      <li 
-        *ngFor="let ticket of tickets" 
-        [class.active]="selectedTicket?.id === ticket.id"
-        (click)="selectTicket(ticket)">
-        <div class="ticket-title">
-          {{ ticket.subject || ticket.title || ticket.name || 'No Subject' }}
-        </div>
-        <div class="ticket-status" [class.resolved]="ticket.status === 'Resolved'">
-          {{ ticket.status || 'open' }}
-        </div>
-      </li>
-    </ul>
-  </div>
-
-  <!-- تفاصيل التذكرة والرد -->
-  <div class="card">
-    <h3>Ticket Management</h3>
-
-    <div *ngIf="!selectedTicket" class="empty-state">
-      Select a ticket from the list to view details and reply.
-    </div>
-
-    <div *ngIf="selectedTicket" class="ticket-detail">
-      <p><strong>Ticket ID:</strong> {{ selectedTicket.id }}</p>
-      <p>
-        <strong>Subject:</strong> 
-        {{ selectedTicket.subject || selectedTicket.title || selectedTicket.name || 'No Subject' }}
-      </p>
-      <p>
-        <strong>Message:</strong> 
-        {{ selectedTicket.message || selectedTicket.description || selectedTicket.details || 'No Message Content' }}
-      </p>
-      <hr />
-
-      <div class="form-group">
-        <label><strong>Agent Response:</strong></label>
-        <textarea 
-          rows="4" 
-          [(ngModel)]="replyMessage" 
-          placeholder="Type your response here...">
-        </textarea>
+  <main class="workspace-body">
+    <!-- Left Sidebar Panel -->
+    <aside class="sidebar-panel">
+      <div class="sidebar-header">
+        <h2>Customer Requests</h2>
+        <button (click)="loadTickets()" class="btn-refresh">Refresh</button>
       </div>
 
-      <button class="btn-primary" (click)="sendReply()">Send Reply & Update Status</button>
-    </div>
-  </div>
-</div>
+      <div class="tickets-list">
+        <div 
+          *ngFor="let ticket of tickets" 
+          (click)="selectTicket(ticket)" 
+          [class.selected]="selectedTicket?.id === ticket.id"
+          class="ticket-card">
+          <span class="ticket-name">{{ ticket.title || ticket.subject || 'Ticket #' + ticket.id.substring(0, 5) }}</span>
+          <span class="badge-open">{{ ticket.status }}</span>
+        </div>
 
-<!-- Custom Modal Box -->
-<div class="modal-overlay" *ngIf="showModal">
-  <div class="modal-card">
-    <div class="modal-header">
-      <span class="modal-icon" *ngIf="modalTitle === 'Success'">✅</span>
-      <span class="modal-icon" *ngIf="modalTitle === 'Error'">⚠️</span>
-      <h4>{{ modalTitle }}</h4>
-    </div>
-    <div class="modal-body">
-      <p>{{ modalMessage }}</p>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-primary modal-btn" (click)="closeModal()">OK</button>
-    </div>
-  </div>
+        <p *ngIf="tickets.length === 0" class="empty-state">No tickets found.</p>
+      </div>
+    </aside>
+
+    <!-- Right Workspace Area -->
+    <section class="details-panel">
+      <div *ngIf="selectedTicket; else noSelection" class="details-content">
+        
+        <div class="details-header">
+          <h2>{{ selectedTicket.title || 'Ticket Details' }}</h2>
+          <span class="badge-open">{{ selectedTicket.status }}</span>
+        </div>
+
+        <p class="ticket-description">
+          {{ selectedTicket.description || selectedTicket.message }}
+        </p>
+
+        <!-- Actions Bar -->
+        <div class="actions-section" *ngIf="selectedTicket.status !== 'completed'">
+          <button (click)="markAsCompleted()" class="btn-complete">
+            ✓ Mark as Completed
+          </button>
+        </div>
+
+        <!-- Manager Reassign -->
+        <div class="reassign-section" *ngIf="userRole.toLowerCase() === 'manager'">
+          <label>Reassign to Agent:</label>
+          <div class="reassign-controls">
+            <select [(ngModel)]="selectedAgentId" class="select-agent">
+              <option value="" disabled>Select Agent</option>
+              <option *ngFor="let agent of agentsList" [value]="agent.id">
+                {{ agent.full_name || agent.email }}
+              </option>
+            </select>
+            <button (click)="reassign()" class="btn-reassign">Reassign</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Public Customer Replies -->
+        <div class="replies-section">
+          <h3>💬 Public Replies (Visible to Customer)</h3>
+          
+          <div class="replies-container">
+            <div *ngFor="let reply of publicReplies" class="reply-card">
+              <p>{{ reply.message || reply.content }}</p>
+              <span class="reply-date">{{ reply.created_at | date:'short' }}</span>
+            </div>
+            <p *ngIf="publicReplies.length === 0" class="no-notes">No replies sent yet.</p>
+          </div>
+
+          <div class="note-input-group">
+            <textarea 
+              [(ngModel)]="newReplyText" 
+              placeholder="Write a response to the customer..." 
+              rows="3">
+            </textarea>
+            <button (click)="addPublicReply()" class="btn-send-reply">
+              Send Reply to Customer
+            </button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Internal Notes -->
+        <div class="internal-notes-section">
+          <h3>🔒 Internal Notes (Staff Only)</h3>
+          
+          <div class="notes-container">
+            <div *ngFor="let note of internalNotes" class="note-card">
+              <p>{{ note.note || note.message }}</p>
+              <span class="note-date">{{ note.created_at | date:'short' }}</span>
+            </div>
+            <p *ngIf="internalNotes.length === 0" class="no-notes">No internal notes yet.</p>
+          </div>
+
+          <div class="note-input-group">
+            <textarea 
+              [(ngModel)]="newNoteText" 
+              placeholder="Add a private note for team..." 
+              rows="2">
+            </textarea>
+            <button (click)="addNote()" class="btn-add-note">
+              Add Internal Note
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <ng-template #noSelection>
+        <div class="placeholder-message">
+          Select a ticket from the left panel to view details and respond.
+        </div>
+      </ng-template>
+    </section>
+  </main>
 </div>
